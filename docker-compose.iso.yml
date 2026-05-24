@@ -1,0 +1,60 @@
+version: '3.8'
+
+services:
+  web:
+    build: .
+    container_name: flight-booking-app
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      - .:/app
+    ports:
+      - "8000:8000"
+    environment:
+      - DEBUG=True
+      - AMADEUS_API_KEY=${AMADEUS_API_KEY}
+      - AMADEUS_API_SECRET=${AMADEUS_API_SECRET}
+      - EMAIL_HOST_USER=${EMAIL_HOST_USER}
+      - EMAIL_HOST_PASSWORD=${EMAIL_HOST_PASSWORD}
+      - TWILIO_ACCOUNT_SID=${TWILIO_ACCOUNT_SID}
+      - TWILIO_AUTH_TOKEN=${TWILIO_AUTH_TOKEN}
+      - TWILIO_PHONE_NUMBER=${TWILIO_PHONE_NUMBER}
+    env_file:
+      - .env
+    depends_on:
+      - db
+
+  db:
+    image: sqlite
+    # For SQLite, we're using the local database file from the project
+    # If you want to use PostgreSQL instead, uncomment the configuration below:
+    # image: postgres:15-alpine
+    # environment:
+    #   POSTGRES_DB: flight_booking
+    #   POSTGRES_USER: ${DB_USER:-postgres}
+    #   POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    # volumes:
+    #   - postgres_data:/var/lib/postgresql/data
+    # ports:
+    #   - "5432:5432"
+
+  # ISO Generator Service
+  iso-generator:
+    build:
+      context: .
+      dockerfile: Dockerfile.iso
+    container_name: flight-booking-iso
+    volumes:
+      - .:/app
+      - ./iso_output:/app/iso_output
+      - ./iso_source:/app/iso_source
+    environment:
+      - PYTHONUNBUFFERED=1
+    # This service is only run when needed
+    # Start with: docker-compose run iso-generator /bin/bash
+    # Or use: docker-compose up iso-generator
+    command: /bin/bash
+    stdin_open: true
+    tty: true
+
+# volumes:
+#   postgres_data:

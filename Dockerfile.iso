@@ -1,0 +1,46 @@
+# Dockerfile for creating ISO files
+# This image includes tools for generating ISO files
+
+FROM python:3.11-slim
+
+# Set environment variables
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1
+
+WORKDIR /app
+
+# Install system dependencies including ISO creation tools
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc \
+    postgresql-client \
+    mkisofs \
+    genisoimage \
+    xorriso \
+    grub-pc-bin \
+    grub-efi-amd64-bin \
+    dosfstools \
+    mtools \
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy requirements
+COPY requirement.txt .
+
+# Install Python dependencies
+RUN pip install --upgrade pip setuptools wheel && \
+    pip install -r requirement.txt
+
+# Copy project files
+COPY . .
+
+# Create directories for ISO output
+RUN mkdir -p /app/iso_output && \
+    mkdir -p /app/iso_source
+
+# Expose port
+EXPOSE 8000
+
+# Default command runs the web application
+# Override with 'docker run' command to generate ISO files
+CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
