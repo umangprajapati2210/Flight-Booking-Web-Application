@@ -1,0 +1,110 @@
+{% extends 'booking/base.html' %}
+{% load static %}
+
+{% block title %}Join SkyWings - Registration{% endblock %}
+
+{% block content %}
+<style>
+    /* SkyWings Visual Identity */
+    .animated-bg {
+        position: fixed;
+        top: 0; left: 0;
+        width: 100%; height: 100%;
+        background: linear-gradient(rgba(10, 14, 39, 0.9), rgba(102, 126, 234, 0.8)), 
+                    url('https://images.unsplash.com/photo-1464037866556-6812c9d1c72e?w=1920&h=1080&fit=crop&q=80');
+        background-size: cover; background-position: center; background-attachment: fixed;
+        z-index: -1; animation: backgroundZoom 20s ease-in-out infinite alternate;
+    }
+    @keyframes backgroundZoom { 0% { transform: scale(1); } 100% { transform: scale(1.1); } }
+
+    .glass-card {
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(15px); border-radius: 30px;
+        border: 2px solid rgba(255,255,255,0.3);
+        box-shadow: 0 25px 50px rgba(0,0,0,0.3);
+    }
+
+    .btn-skywings {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white; border: none; border-radius: 50px; font-weight: 700;
+        transition: 0.3s; box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
+        text-transform: uppercase; letter-spacing: 1px;
+    }
+    .btn-skywings:hover { transform: scale(1.02); color: white; box-shadow: 0 12px 25px rgba(102, 126, 234, 0.6); }
+
+    /* Form styling for the updated Canvas form */
+    form p { margin-bottom: 15px; }
+    form label { 
+        font-weight: 700; 
+        font-size: 0.7rem; 
+        color: #764ba2; 
+        text-transform: uppercase; 
+        letter-spacing: 1px; 
+        display: block; 
+        margin-bottom: 5px; 
+    }
+    form input { 
+        width: 100%; 
+        border-radius: 12px; 
+        border: 1px solid #eee; 
+        padding: 10px 18px; 
+        font-size: 0.95rem; 
+        transition: 0.3s;
+    }
+    form input:focus { border-color: #667eea; outline: none; box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.1); }
+    
+    /* Error handling styles */
+    .errorlist {
+        list-style: none;
+        padding: 0;
+        margin: 5px 0 10px 0;
+        color: #e74c3c;
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+
+    form .helptext { display: block; font-size: 0.65rem; color: #94a3b8; margin-top: 4px; line-height: 1.2; }
+    form ul { padding-left: 15px; font-size: 0.65rem; color: #94a3b8; margin-top: 5px; }
+</style>
+
+<div class="animated-bg"></div>
+
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-6 col-md-9">
+            <div class="glass-card p-4 p-md-5">
+                <div class="text-center mb-4">
+                    <div class="bg-info bg-opacity-10 d-inline-block p-3 rounded-circle mb-3">
+                        <i class="fas fa-user-plus text-info fa-2x"></i>
+                    </div>
+                    <h2 class="fw-bold mb-1" style="color: #1e293b;">Create SkyWings Account</h2>
+                    <p class="text-muted small">Enter your details to start exploring the world</p>
+                </div>
+
+                <!-- Registration Form -->
+                <form method="POST">
+                    {% csrf_token %}
+                    
+                    <!-- This renders the UserRegisterForm from the Canvas -->
+                    {{ form.as_p }}
+                    
+                    <button type="submit" class="btn btn-skywings w-100 py-3 mt-4 shadow">
+                        JOIN NOW <i class="fas fa-check-circle ms-2"></i>
+                    </button>
+                </form>
+
+                <div class="text-center mt-4 pt-4 border-top">
+                    <p class="text-muted small mb-0">
+                        Already have an account? 
+                        <a href="{% url 'login' %}" class="text-primary fw-bold text-decoration-none">Sign In</a>
+                    </p>
+                </div>
+            </div>
+            
+            <p class="text-center mt-4 text-white-50 x-small" style="letter-spacing: 1px;">
+                <i class="fas fa-user-shield me-1"></i> PRIVACY PROTECTED REGISTRATION
+            </p>
+        </div>
+    </div>
+</div>
+{% endblock %}

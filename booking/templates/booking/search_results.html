@@ -1,0 +1,219 @@
+{% extends 'booking/base.html' %}
+{% load static %}
+
+{% block title %}Search Results - SkyWings{% endblock %}
+
+{% block content %}
+<style>
+    /* Premium SkyWings Visual Identity */
+    .animated-bg {
+        position: fixed;
+        top: 0; left: 0;
+        width: 100%; height: 100%;
+        background: linear-gradient(rgba(10, 14, 39, 0.9), rgba(102, 126, 234, 0.8)), 
+                    url('https://images.unsplash.com/photo-1464037866556-6812c9d1c72e?w=1920&h=1080&fit=crop&q=80');
+        background-size: cover; background-position: center; background-attachment: fixed;
+        z-index: -1; animation: backgroundZoom 20s ease-in-out infinite alternate;
+    }
+    @keyframes backgroundZoom { 0% { transform: scale(1); } 100% { transform: scale(1.1); } }
+
+    .glass-card {
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(15px); border-radius: 25px;
+        border: 2px solid rgba(255,255,255,0.3);
+        box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+    }
+
+    .summary-bar {
+        background: rgba(10, 14, 39, 0.7);
+        backdrop-filter: blur(10px); border-radius: 20px;
+        border: 1px solid rgba(255,255,255,0.1); color: white;
+    }
+
+    /* Sidebar Filter Styling */
+    .filter-btn {
+        text-align: left; padding: 12px 18px; border-radius: 12px;
+        transition: 0.3s; margin-bottom: 8px; font-weight: 500;
+        display: flex; justify-content: space-between; align-items: center;
+        border: 1px solid transparent; text-decoration: none;
+    }
+    .filter-btn.active {
+        background: linear-gradient(135deg, #667eea, #764ba2);
+        color: white !important; border-color: #764ba2; box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+    }
+    .filter-btn:not(.active) { background: white; color: #333; }
+    .filter-btn:not(.active):hover { background: #f8f9ff; transform: translateX(5px); }
+
+    /* Flight Result Cards */
+    .flight-card { transition: 0.3s ease; border: 2px solid transparent; }
+    .flight-card:hover {
+        transform: translateY(-5px); border-color: #667eea;
+        box-shadow: 0 20px 40px rgba(0,0,0,0.15) !important;
+    }
+
+    .btn-skywings {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white; border: none; border-radius: 50px; font-weight: 600;
+        transition: 0.3s; box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
+        text-transform: uppercase; letter-spacing: 1px;
+    }
+    .btn-skywings:hover { transform: scale(1.05); color: white; box-shadow: 0 12px 25px rgba(102, 126, 234, 0.6); }
+
+    .timeline-dot { width: 10px; height: 10px; background: #667eea; border-radius: 50%; display: inline-block; position: relative; }
+    .timeline-line { height: 2px; background: #eee; flex-grow: 1; margin: 0 10px; position: relative; }
+    .timeline-plane { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #667eea; }
+
+    .x-small { font-size: 0.75rem; }
+    .letter-spacing { letter-spacing: 1px; }
+</style>
+
+<div class="animated-bg"></div>
+
+<div class="container py-4">
+    <!-- Search Summary Header -->
+    <div class="summary-bar p-4 mb-4 shadow">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <span class="badge bg-info text-dark rounded-pill mb-2 px-3 fw-bold x-small letter-spacing">
+                    {% if is_selecting_return %}SELECT RETURN FLIGHT{% else %}OUTBOUND OFFERS FOUND{% endif %}
+                </span>
+                <h2 class="fw-bold mb-1">
+                    {{ departure_code }} <i class="fas fa-plane mx-3 opacity-50"></i> {{ arrival_code }}
+                </h2>
+                <div class="d-flex gap-3 flex-wrap opacity-75 small">
+                    <span><i class="far fa-calendar-alt me-1"></i> {{ flight_date }}</span>
+                    <span><i class="fas fa-user-friends me-1"></i> {{ total_pax|default:1 }} Traveler(s)</span>
+                    <span><i class="fas fa-chair me-1"></i> {{ cabin_display }}</span>
+                    {% if trip_type == 'round_trip' %}
+                    <span class="badge bg-primary text-white">🔄 Round Trip</span>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="col-md-4 text-md-end mt-3 mt-md-0">
+                <a href="{% url 'home' %}" class="btn btn-outline-light rounded-pill px-4 btn-sm">
+                    <i class="fas fa-search-plus me-2"></i>Modify Search
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Sidebar Filters -->
+        <div class="col-lg-3">
+            <div class="glass-card p-4 sticky-top" style="top: 100px;">
+                <h5 class="fw-bold mb-4" style="color: #667eea;"><i class="fas fa-sliders-h me-2"></i>Filters</h5>
+                
+                <form method="GET" id="filterForm">
+                    <!-- Maintain outbound ID during return flight filtering -->
+                    {% if outbound_id %}<input type="hidden" name="outbound_id" value="{{ outbound_id }}">{% endif %}
+
+                    <div class="mb-4">
+                        <label class="form-label small fw-bold text-uppercase text-muted letter-spacing">Sort by</label>
+                        <select name="sort" class="form-select border-0 shadow-sm rounded-3" onchange="this.form.submit()" style="background: #f8f9ff;">
+                            <option value="time" {% if active_sort == 'time' %}selected{% endif %}>Departure Time</option>
+                            <option value="price" {% if active_sort == 'price' %}selected{% endif %}>Cheapest Price</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold text-uppercase text-muted letter-spacing">Airline</label>
+                        <div class="d-grid gap-1 mt-2">
+                            <a href="?sort={{ active_sort }}{% if outbound_id %}&outbound_id={{ outbound_id }}{% endif %}" class="filter-btn {% if not active_airline %}active{% endif %}">
+                                <span>All Carriers</span>
+                                {% if not active_airline %}<i class="fas fa-check-circle"></i>{% endif %}
+                            </a>
+                            {% for code, name in available_airlines %}
+                            <a href="?airline={{ code }}&sort={{ active_sort }}{% if outbound_id %}&outbound_id={{ outbound_id }}{% endif %}" class="filter-btn {% if active_airline == code %}active{% endif %}">
+                                <span class="text-truncate" style="max-width: 130px;">{{ name }}</span>
+                                {% if active_airline == code %}<i class="fas fa-check-circle"></i>{% endif %}
+                            </a>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </form>
+                
+                <div class="mt-4 pt-3 border-top text-center">
+                    <p class="x-small text-muted mb-0">Showing {{ flights|length }} options</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Flight Listings -->
+        <div class="col-lg-9">
+            {% if flights %}
+                {% for f in flights %}
+                <div class="glass-card mb-4 flight-card overflow-hidden">
+                    <div class="row g-0">
+                        <!-- Itinerary Info -->
+                        <div class="col-md-9 p-4">
+                            <div class="d-flex align-items-center mb-4">
+                                <div class="bg-primary bg-opacity-10 p-2 rounded-3 me-3 text-center" style="min-width: 45px;">
+                                    <i class="fas fa-paper-plane text-primary"></i>
+                                </div>
+                                <div>
+                                    <h5 class="fw-bold mb-0 text-dark">{{ f.airline_name }}</h5>
+                                    <span class="badge bg-light text-muted border fw-normal">{{ f.flight_number }}</span>
+                                </div>
+                            </div>
+
+                            <div class="row align-items-center text-center">
+                                <div class="col-4 text-start">
+                                    <h3 class="fw-bold mb-0 text-dark">{{ f.departure_time|slice:"11:16" }}</h3>
+                                    <p class="text-muted small mb-0 fw-bold">{{ departure_code }}</p>
+                                </div>
+                                <div class="col-4">
+                                    <div class="x-small text-muted mb-1 text-uppercase fw-bold">{{ f.duration|default:"Direct" }}</div>
+                                    <div class="d-flex align-items-center">
+                                        <div class="timeline-dot"></div>
+                                        <div class="timeline-line">
+                                            <i class="fas fa-plane timeline-plane"></i>
+                                        </div>
+                                        <div class="timeline-dot"></div>
+                                    </div>
+                                </div>
+                                <div class="col-4 text-end">
+                                    <h3 class="fw-bold mb-0 text-dark">{{ f.arrival_time|slice:"11:16" }}</h3>
+                                    <p class="text-muted small mb-0 fw-bold">{{ arrival_code }}</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Price & CTA -->
+                        <div class="col-md-3 p-4 bg-light bg-opacity-50 border-start d-flex flex-column justify-content-center text-center">
+                            <p class="text-muted x-small text-uppercase fw-bold mb-1">Fare per traveler</p>
+                            <h2 class="fw-bold text-dark mb-4">₹{{ f.price|floatformat:0 }}</h2>
+                            
+                            {% if trip_type == 'round_trip' and not is_selecting_return %}
+                                <!-- URL SAFETY: Ensure return_date is never empty via default filter to prevent Reverse Match error -->
+                                <a href="{% url 'search_results' arrival_code departure_code return_date|default:flight_date %}?outbound_id={{ f.id }}" 
+                                   class="btn btn-skywings py-2 w-100">
+                                    SELECT RETURN <i class="fas fa-chevron-right ms-1"></i>
+                                </a>
+                            {% elif is_selecting_return %}
+                                <a href="{% url 'book_flight' f.id %}?outbound_id={{ outbound_id }}" class="btn btn-skywings py-2 w-100">
+                                    CONFIRM TRIP <i class="fas fa-check-double ms-1"></i>
+                                </a>
+                            {% else %}
+                                <a href="{% url 'book_flight' f.id %}" class="btn btn-skywings py-2 w-100">
+                                    BOOK NOW <i class="fas fa-arrow-right ms-1"></i>
+                                </a>
+                            {% endif %}
+                            <p class="x-small text-success fw-bold mt-2 mb-0"><i class="fas fa-shield-alt"></i> Best Price Guarantee</p>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="glass-card p-5 text-center">
+                    <div class="mb-4 opacity-25">
+                        <i class="fas fa-plane-slash fa-5x"></i>
+                    </div>
+                    <h3 class="fw-bold">No Flights Available</h3>
+                    <p class="text-muted">We couldn't find flights for this route on the selected date. Please try an alternative date.</p>
+                    <a href="{% url 'home' %}" class="btn btn-skywings px-5 py-2 mt-3">NEW SEARCH</a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

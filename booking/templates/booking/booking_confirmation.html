@@ -1,0 +1,251 @@
+{% extends 'booking/base.html' %}
+{% load static %}
+
+{% block title %}Booking Status - SkyWings{% endblock %}
+
+{% block content %}
+<style>
+    /* SkyWings Visual Identity */
+    .animated-bg {
+        position: fixed;
+        top: 0; left: 0;
+        width: 100%; height: 100%;
+        background: linear-gradient(rgba(10, 14, 39, 0.9), rgba(102, 126, 234, 0.8)), 
+                    url('https://images.unsplash.com/photo-1464037866556-6812c9d1c72e?w=1920&h=1080&fit=crop&q=80');
+        background-size: cover; background-position: center; background-attachment: fixed;
+        z-index: -1; animation: backgroundZoom 20s ease-in-out infinite alternate;
+    }
+    @keyframes backgroundZoom { 0% { transform: scale(1); } 100% { transform: scale(1.1); } }
+
+    .glass-card {
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(15px); border-radius: 30px;
+        border: 2px solid rgba(255,255,255,0.3);
+        box-shadow: 0 25px 50px rgba(0,0,0,0.3);
+    }
+
+    .summary-bar {
+        background: rgba(10, 14, 39, 0.7);
+        backdrop-filter: blur(10px); border-radius: 20px;
+        border: 1px solid rgba(255,255,255,0.1); color: white;
+    }
+
+    .status-header {
+        border-radius: 28px 28px 0 0;
+        padding: 50px 20px;
+        text-align: center;
+        color: white;
+    }
+
+    /* Status Specific Colors */
+    .status-waiting {
+        background: linear-gradient(135deg, #f1c40f 0%, #f39c12 100%);
+    }
+    .status-confirmed {
+        background: linear-gradient(135deg, #2ecc71 0%, #27ae60 100%);
+    }
+    .status-cancelled {
+        background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+    }
+
+    .btn-skywings {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white; border: none; border-radius: 50px; font-weight: 700;
+        transition: 0.3s; box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
+        text-transform: uppercase; letter-spacing: 1px;
+    }
+    .btn-skywings:hover { transform: scale(1.02); color: white; box-shadow: 0 12px 25px rgba(102, 126, 234, 0.6); }
+    
+    .btn-outline-skywings {
+        border: 2px solid #667eea; color: #667eea; border-radius: 50px;
+        font-weight: 700; transition: 0.3s;
+    }
+    .btn-outline-skywings:hover { background: #667eea; color: white; }
+
+    .itinerary-box {
+        background: #f8f9ff; border-radius: 20px; padding: 30px; border: 1px solid #eef0f7;
+    }
+
+    .timeline-dot { width: 10px; height: 10px; background: #667eea; border-radius: 50%; }
+    .timeline-line { height: 2px; background: #eee; flex-grow: 1; margin: 0 10px; position: relative; }
+    
+    .pulse-icon {
+        animation: pulse-animation 2s infinite;
+    }
+
+    @keyframes pulse-animation {
+        0% { transform: scale(0.95); opacity: 0.8; }
+        50% { transform: scale(1.1); opacity: 1; }
+        100% { transform: scale(0.95); opacity: 0.8; }
+    }
+
+    .x-small { font-size: 0.7rem; }
+    .letter-spacing { letter-spacing: 1px; }
+</style>
+
+<div class="animated-bg"></div>
+
+<div class="container py-4">
+    <!-- Header Summary Bar -->
+    <div class="summary-bar p-4 mb-4 shadow">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <span class="badge bg-primary text-white rounded-pill mb-2 px-3 fw-bold x-small letter-spacing">RESERVATION SUMMARY</span>
+                <h2 class="fw-bold mb-1">PNR: {{ booking.pnr_number }}</h2>
+                <p class="mb-0 opacity-75 small">Reference ID: {{ booking.payment_id|default:"Processing..." }}</p>
+            </div>
+            <div class="col-md-4 text-md-end mt-3 mt-md-0">
+                <div class="text-white-50 small mb-1">Booking Date</div>
+                <div class="fw-bold fs-5">{{ booking.booking_date|date:"D, d M Y" }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-lg-9">
+            <div class="glass-card overflow-hidden mb-5">
+                <!-- Dynamic Status Header -->
+                <div class="status-header {% if booking.status == 'WAITING_FOR_APPROVAL' %}status-waiting{% elif booking.status == 'CONFIRMED' %}status-confirmed{% else %}status-cancelled{% endif %}">
+                    {% if booking.status == 'WAITING_FOR_APPROVAL' %}
+                        <i class="fas fa-history fa-4x mb-4 pulse-icon"></i>
+                        <h2 class="fw-bold mb-2 text-uppercase letter-spacing">Payment Received</h2>
+                        <p class="mb-0 fs-5 opacity-90 mx-auto" style="max-width: 600px;">
+                            We have received your payment! Our operations team is currently finalizing your seat assignment. 
+                            You will receive your e-ticket via email shortly.
+                        </p>
+                    {% elif booking.status == 'CONFIRMED' %}
+                        <i class="fas fa-check-circle fa-4x mb-4"></i>
+                        <h2 class="fw-bold mb-2 text-uppercase letter-spacing">Booking Confirmed!</h2>
+                        <p class="mb-0 fs-5 opacity-90">Safe travels! Your e-ticket is now ready for your journey.</p>
+                    {% else %}
+                        <i class="fas fa-times-circle fa-4x mb-4"></i>
+                        <h2 class="fw-bold mb-2 text-uppercase letter-spacing">{{ booking.get_status_display }}</h2>
+                        <p class="mb-0 opacity-90">Please contact support for further information regarding this reservation.</p>
+                    {% endif %}
+                </div>
+
+                <div class="p-4 p-md-5">
+                    <!-- Key Data Points -->
+                    <div class="row mb-5 text-center g-4">
+                        <div class="col-md-4">
+                            <div class="bg-light p-3 rounded-4 border">
+                                <label class="form-label d-block mb-1 text-muted">Amount Paid</label>
+                                <h3 class="fw-bold text-success mb-0">₹{{ booking.total_cost }}</h3>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="bg-light p-3 rounded-4 border">
+                                <label class="form-label d-block mb-1 text-muted">Class</label>
+                                <h3 class="fw-bold text-primary mb-0">{{ booking.get_cabin_class_display }}</h3>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="bg-light p-3 rounded-4 border">
+                                <label class="form-label d-block mb-1 text-muted">Passengers</label>
+                                <h3 class="fw-bold text-dark mb-0">{{ passengers|length }} Traveler(s)</h3>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- PDF Section (Visible only when Confirmed) -->
+                    {% if booking.status == 'CONFIRMED' %}
+                    <div class="alert bg-success bg-opacity-10 border-success border-opacity-25 rounded-4 p-4 mb-5 shadow-sm">
+                        <div class="row align-items-center">
+                            <div class="col-md-8 mb-3 mb-md-0">
+                                <h5 class="fw-bold text-success mb-1"><i class="fas fa-file-pdf me-2"></i>Electronic Tickets Ready</h5>
+                                <p class="small text-muted mb-0">Present this ticket at the airport counter along with your ID.</p>
+                            </div>
+                            <div class="col-md-4 text-md-end">
+                                <a href="{% url 'download_ticket' booking.id %}?leg=outbound" class="btn btn-skywings py-2 px-4 shadow-sm">Download PDF</a>
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <!-- Itinerary Visualization -->
+                    <h5 class="fw-bold mb-4" style="color: #667eea;"><i class="fas fa-map-marked-alt me-2"></i>Flight Itinerary</h5>
+                    
+                    <!-- Outbound Leg -->
+                    <div class="itinerary-box mb-4 shadow-sm border-0">
+                        <div class="d-flex justify-content-between mb-4">
+                            <span class="badge bg-dark rounded-pill px-3 py-2 letter-spacing-1 x-small">OUTBOUND FLIGHT</span>
+                            <span class="small text-muted fw-bold">{{ booking.flight_details.outbound.departure_time|slice:":10" }}</span>
+                        </div>
+                        <div class="row align-items-center text-center">
+                            <div class="col-5">
+                                <h1 class="fw-bold mb-0 text-dark display-6">{{ booking.flight_details.outbound.departure_airport }}</h1>
+                                <p class="text-muted small fw-bold mb-0">{{ booking.flight_details.outbound.departure_city|default:"Origin" }}</p>
+                                <h5 class="text-primary mt-3 fw-bold">{{ booking.flight_details.outbound.departure_time|slice:"11:16" }}</h5>
+                            </div>
+                            <div class="col-2">
+                                <div class="d-flex align-items-center justify-content-center">
+                                    <div class="timeline-dot"></div>
+                                    <div class="timeline-line">
+                                        <i class="fas fa-plane position-absolute top-50 start-50 translate-middle text-primary opacity-50" style="font-size: 14px;"></i>
+                                    </div>
+                                    <div class="timeline-dot"></div>
+                                </div>
+                            </div>
+                            <div class="col-5">
+                                <h1 class="fw-bold mb-0 text-dark display-6">{{ booking.flight_details.outbound.arrival_airport }}</h1>
+                                <p class="text-muted small fw-bold mb-0">{{ booking.flight_details.outbound.arrival_city|default:"Destination" }}</p>
+                                <h5 class="text-muted mt-3 fw-bold">Scheduled Arrival</h5>
+                            </div>
+                        </div>
+                        <div class="mt-4 pt-3 border-top d-flex justify-content-center">
+                            <span class="text-muted small">Airline: <strong>{{ booking.flight_details.outbound.airline_name }}</strong></span>
+                            <span class="mx-3 text-muted opacity-25">|</span>
+                            <span class="text-muted small">Flight No: <strong>{{ booking.flight_details.outbound.flight_number }}</strong></span>
+                        </div>
+                    </div>
+
+                    {% if has_return %}
+                    <!-- Return Leg -->
+                    <div class="itinerary-box mb-4 shadow-sm border-0">
+                        <div class="d-flex justify-content-between mb-4">
+                            <span class="badge bg-info text-dark rounded-pill px-3 py-2 letter-spacing-1 x-small">RETURN FLIGHT</span>
+                            <span class="small text-muted fw-bold">{{ booking.flight_details.inbound.departure_time|slice:":10" }}</span>
+                        </div>
+                        <div class="row align-items-center text-center">
+                            <div class="col-5">
+                                <h1 class="fw-bold mb-0 text-dark display-6">{{ booking.flight_details.inbound.departure_airport }}</h1>
+                                <p class="text-muted small fw-bold mb-0">{{ booking.flight_details.inbound.departure_city|default:"Origin" }}</p>
+                                <h5 class="text-primary mt-3 fw-bold">{{ booking.flight_details.inbound.departure_time|slice:"11:16" }}</h5>
+                            </div>
+                            <div class="col-2">
+                                <div class="d-flex align-items-center justify-content-center">
+                                    <div class="timeline-dot"></div>
+                                    <div class="timeline-line">
+                                        <i class="fas fa-plane position-absolute top-50 start-50 translate-middle text-info opacity-50" style="font-size: 14px; transform: translate(-50%, -50%) rotate(180deg);"></i>
+                                    </div>
+                                    <div class="timeline-dot"></div>
+                                </div>
+                            </div>
+                            <div class="col-5">
+                                <h1 class="fw-bold mb-0 text-dark display-6">{{ booking.flight_details.inbound.arrival_airport }}</h1>
+                                <p class="text-muted small fw-bold mb-0">{{ booking.flight_details.inbound.arrival_city|default:"Destination" }}</p>
+                                <h5 class="text-muted mt-3 fw-bold">Scheduled Arrival</h5>
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <!-- Dashboard Navigation -->
+                    <div class="d-flex flex-column flex-md-row gap-3 mt-5">
+                        <a href="{% url 'my_bookings' %}" class="btn btn-outline-skywings py-3 px-4 flex-grow-1">
+                            <i class="fas fa-list-ul me-2"></i>GO TO MY DASHBOARD
+                        </a>
+                        <a href="{% url 'home' %}" class="btn btn-skywings py-3 px-4 flex-grow-1 shadow">
+                            SEARCH NEW FLIGHT <i class="fas fa-search ms-2"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+            
+            <p class="text-center text-white-50 small mb-5">
+                <i class="fas fa-shield-alt me-1"></i> Your booking is secured with SkyWings end-to-end protection.
+            </p>
+        </div>
+    </div>
+</div>
+{% endblock %}

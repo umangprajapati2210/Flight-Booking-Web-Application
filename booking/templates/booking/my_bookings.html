@@ -1,0 +1,186 @@
+{% extends 'booking/base.html' %}
+{% load static %}
+
+{% block title %}My Dashboard - SkyWings{% endblock %}
+
+{% block content %}
+<style>
+    /* SkyWings Visual Identity */
+    .animated-bg {
+        position: fixed;
+        top: 0; left: 0;
+        width: 100%; height: 100%;
+        background: linear-gradient(rgba(10, 14, 39, 0.9), rgba(102, 126, 234, 0.8)), 
+                    url('https://images.unsplash.com/photo-1464037866556-6812c9d1c72e?w=1920&h=1080&fit=crop&q=80');
+        background-size: cover; background-position: center; background-attachment: fixed;
+        z-index: -1; animation: backgroundZoom 20s ease-in-out infinite alternate;
+    }
+    @keyframes backgroundZoom { 0% { transform: scale(1); } 100% { transform: scale(1.1); } }
+
+    .glass-card {
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(15px); border-radius: 25px;
+        border: 2px solid rgba(255,255,255,0.3);
+        box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+    }
+
+    .summary-bar {
+        background: rgba(10, 14, 39, 0.7);
+        backdrop-filter: blur(10px); border-radius: 20px;
+        border: 1px solid rgba(255,255,255,0.1); color: white;
+    }
+
+    /* Status Specific Colors and Animations */
+    .badge-waiting { background: #f39c12; color: white; animation: pulse-glow 2s infinite; }
+    .badge-confirmed { background: #27ae60; color: white; }
+    .badge-cancelled { background: #e74c3c; color: white; }
+    .badge-requested { background: #6c757d; color: white; }
+
+    @keyframes pulse-glow {
+        0% { box-shadow: 0 0 0 0 rgba(243, 156, 18, 0.4); }
+        70% { box-shadow: 0 0 0 10px rgba(243, 156, 18, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(243, 156, 18, 0); }
+    }
+
+    .booking-item { transition: 0.3s ease; border: 2px solid transparent; }
+    .booking-item:hover { transform: translateY(-5px); border-color: #667eea; box-shadow: 0 20px 40px rgba(0,0,0,0.15) !important; }
+
+    .timeline-dot { width: 8px; height: 8px; background: #667eea; border-radius: 50%; }
+    .timeline-line { height: 2px; background: #eee; flex-grow: 1; margin: 0 8px; position: relative; }
+    
+    .btn-skywings-sm {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white; border: none; border-radius: 50px; font-weight: 600;
+        font-size: 0.8rem; padding: 8px 20px; transition: 0.3s; text-decoration: none;
+    }
+    .btn-skywings-sm:hover { transform: scale(1.05); color: white; }
+
+    .x-small { font-size: 0.7rem; }
+    .letter-spacing { letter-spacing: 1px; }
+</style>
+
+<div class="animated-bg"></div>
+
+<div class="container py-4">
+    <!-- Header Summary Bar -->
+    <div class="summary-bar p-4 mb-4 shadow">
+        <div class="row align-items-center">
+            <div class="col-md-6">
+                <span class="badge bg-primary text-white rounded-pill mb-2 px-3 fw-bold x-small letter-spacing">MEMBER DASHBOARD</span>
+                <h2 class="fw-bold mb-1">Welcome back, {{ user.username|title }}</h2>
+                <p class="mb-0 opacity-75 small"><i class="fas fa-calendar-check me-2"></i>You have {{ bookings|length }} total reservations</p>
+            </div>
+            <div class="col-md-6 text-md-end mt-3 mt-md-0">
+                <a href="{% url 'home' %}" class="btn btn-info rounded-pill px-4 fw-bold">
+                    <i class="fas fa-plus me-2"></i>NEW BOOKING
+                </a>
+            </div>
+        </div>
+    </div>
+
+    {% if bookings %}
+    <div class="row g-4">
+        {% for b in bookings %}
+        <div class="col-lg-6">
+            <div class="glass-card booking-item overflow-hidden h-100">
+                <!-- Card Header with Status Badge -->
+                <div class="p-3 border-bottom d-flex justify-content-between align-items-center bg-light bg-opacity-50">
+                    <div>
+                        <span class="text-muted x-small fw-bold text-uppercase me-2">PNR:</span>
+                        <span class="fw-bold text-dark">{{ b.pnr_number }}</span>
+                    </div>
+                    <span class="badge rounded-pill px-3 py-2 x-small letter-spacing 
+                        {% if b.status == 'WAITING_FOR_APPROVAL' %}badge-waiting
+                        {% elif b.status == 'CONFIRMED' %}badge-confirmed
+                        {% elif b.status == 'CANCELLATION_REQUESTED' %}badge-requested
+                        {% else %}badge-cancelled{% endif %}">
+                        {{ b.get_status_display|upper }}
+                    </span>
+                </div>
+
+                <div class="p-4">
+                    <!-- Itinerary Summary -->
+                    <div class="mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h6 class="fw-bold text-primary mb-0"><i class="fas fa-plane me-2"></i>Flight Journey</h6>
+                            <span class="small text-muted">{{ b.flight_details.outbound.departure_time|slice:":10" }}</span>
+                        </div>
+                        <div class="row align-items-center text-center px-2">
+                            <div class="col-4 text-start">
+                                <h4 class="fw-bold mb-0 text-dark">{{ b.flight_details.outbound.departure_airport }}</h4>
+                                <p class="x-small text-muted mb-0 fw-bold">{{ b.flight_details.outbound.departure_city|default:"Origin" }}</p>
+                            </div>
+                            <div class="col-4">
+                                <div class="d-flex align-items-center">
+                                    <div class="timeline-dot"></div>
+                                    <div class="timeline-line">
+                                        <i class="fas fa-plane position-absolute top-50 start-50 translate-middle text-primary opacity-25 x-small"></i>
+                                    </div>
+                                    <div class="timeline-dot"></div>
+                                </div>
+                            </div>
+                            <div class="col-4 text-end">
+                                <h4 class="fw-bold mb-0 text-dark">{{ b.flight_details.outbound.arrival_airport }}</h4>
+                                <p class="x-small text-muted mb-0 fw-bold">{{ b.flight_details.outbound.arrival_city|default:"Destination" }}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Action Footer -->
+                    <div class="mt-4 pt-3 border-top d-flex flex-wrap gap-2 align-items-center">
+                        {% if b.status == 'CONFIRMED' %}
+                            <div class="dropdown flex-grow-1">
+                                <button class="btn btn-outline-primary btn-sm rounded-pill w-100 dropdown-toggle" data-bs-toggle="dropdown">
+                                    <i class="fas fa-qrcode me-1"></i> Digital Passes
+                                </button>
+                                <ul class="dropdown-menu shadow border-0 rounded-3">
+                                    {% for p in b.passengers.all %}
+                                    <li><a class="dropdown-item py-2" href="{% url 'boarding_pass' p.id %}?leg=outbound">
+                                        <i class="far fa-user me-2 text-muted"></i>{{ p.first_name }}
+                                    </a></li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                            <a href="{% url 'download_ticket' b.id %}" class="btn btn-skywings-sm">TICKET</a>
+                            <a href="{% url 'cancel_booking' b.id %}" class="btn btn-outline-danger btn-sm rounded-pill px-3" 
+                               onclick="return confirm('Are you sure you want to request a cancellation and refund?')">
+                                <i class="fas fa-times me-1"></i> CANCEL
+                            </a>
+                        {% elif b.status == 'WAITING_FOR_APPROVAL' %}
+                            <div class="alert bg-warning bg-opacity-10 text-warning border-0 rounded-3 x-small mb-0 w-100 d-flex justify-content-between align-items-center">
+                                <span><i class="fas fa-info-circle me-1"></i> Payment verified. finalizing seat assignment...</span>
+                                <a href="{% url 'cancel_booking' b.id %}" class="text-danger fw-bold text-decoration-none ms-2">Cancel Req.</a>
+                            </div>
+                        {% elif b.status == 'CANCELLATION_REQUESTED' %}
+                            <div class="alert bg-secondary bg-opacity-10 text-muted border-0 rounded-3 x-small mb-0 w-100">
+                                <i class="fas fa-hourglass-half me-1"></i> Cancellation request sent to admin. Refund is pending.
+                            </div>
+                        {% elif b.status == 'CANCELLED' %}
+                            <div class="alert bg-danger bg-opacity-10 text-danger border-0 rounded-3 x-small mb-0 w-100">
+                                <i class="fas fa-ban me-1"></i> This booking has been cancelled and refunded.
+                            </div>
+                        {% else %}
+                            <span class="text-muted small italic">Reservation closed.</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="glass-card p-5 text-center mt-4">
+        <div class="mb-4 opacity-25">
+            <i class="fas fa-suitcase-rolling fa-5x"></i>
+        </div>
+        <h3 class="fw-bold">Adventure Awaits</h3>
+        <p class="text-muted">You haven't booked any flights with SkyWings yet. Start your journey today!</p>
+        <a href="{% url 'home' %}" class="btn btn-skywings-sm px-5 py-2 mt-3 shadow">EXPLORE DESTINATIONS</a>
+    </div>
+    {% endif %}
+</div>
+
+<p class="text-center text-white-50 small mt-5 mb-5">
+    <i class="fas fa-shield-alt me-1"></i> All your reservations are secured with SkyWings end-to-end protection.
+</p>
+{% endblock %}

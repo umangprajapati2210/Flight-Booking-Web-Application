@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; padding: 20px; color: #333; }
+        .header { text-align: center; border-bottom: 2px solid #0d6efd; padding-bottom: 10px; margin-bottom: 20px; }
+        .header h1 { color: #0d6efd; margin: 0; font-size: 24px; }
+        .info-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+        .info-table td { padding: 8px; border: 1px solid #ddd; }
+        .label { font-weight: bold; background-color: #f8f9fa; width: 30%; }
+        .passenger-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        .passenger-table th { background-color: #0d6efd; color: white; padding: 10px; text-align: left; }
+        .passenger-table td { padding: 10px; border: 1px solid #ddd; }
+        .footer { margin-top: 30px; font-size: 12px; color: #666; font-style: italic; border-top: 1px solid #eee; padding-top: 10px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>ELECTRONIC TICKET RECEIPT</h1>
+        <p>Status: {{ booking.get_status_display }}</p>
+    </div>
+
+    <table class="info-table">
+        <tr>
+            <td class="label">PNR Number</td>
+            <td><strong>{{ booking.pnr_number }}</strong></td>
+            <td class="label">Booking Date</td>
+            <td>{{ booking.booking_date|date:"d M Y" }}</td>
+        </tr>
+        <tr>
+            <td class="label">Airline</td>
+            <td>{{ booking.flight_details.airline_name }}</td>
+            <td class="label">Flight Number</td>
+            <td>{{ booking.flight_details.flight_number }}</td>
+        </tr>
+        <tr>
+            <td class="label">Departure</td>
+            <td>{{ booking.flight_details.departure_airport }} ({{ booking.flight_details.departure_time|slice:"11:16" }})</td>
+            <td class="label">Arrival</td>
+            <td>{{ booking.flight_details.arrival_airport }}</td>
+        </tr>
+    </table>
+
+    <h3>Passenger & Seating Details</h3>
+    <table class="passenger-table">
+        <thead>
+            <tr>
+                <th>Passenger Name</th>
+                <th>Age</th>
+                <th>Seat Assignment</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for p in passengers %}
+            <tr>
+                <td>{{ p.first_name }} {{ p.last_name }}</td>
+                <td>{{ p.age }}</td>
+                <!-- Using p.seat from the Passenger model, not booking.seat_number -->
+                <td><strong>{{ p.seat|default:"TBA" }}</strong></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div class="footer">
+        <p>Important: Please present this e-ticket along with a valid photo ID at the airport check-in counter.</p>
+        <p>Total Amount Paid: INR {{ booking.total_cost }} | Payment ID: {{ booking.payment_id|default:"N/A" }}</p>
+    </div>
+</body>
+</html>

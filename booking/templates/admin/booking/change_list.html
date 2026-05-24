@@ -1,0 +1,28 @@
+{% extends "admin/change_list.html" %}
+{% load i18n admin_urls static %}
+
+{% block object-tools-items %}
+    <!-- Custom button for the Analytics Dashboard -->
+    <li>
+        <a href="analytics/" class="addlink" style="background-color: #0d6efd; color: white; padding: 10px 15px; border-radius: 4px; font-weight: bold; text-decoration: none; display: inline-flex; align-items: center; margin-right: 10px; border: none;">
+            <i class="fas fa-chart-line" style="margin-right: 8px;"></i> 
+            {% trans 'View Analytics Dashboard' %}
+        </a>
+    </li>
+    
+    <!-- Keep the default "Add Booking" button -->
+    {{ block.super }}
+{% endblock %}
+
+{% block extrahead %}
+    {{ block.super }}
+    <!-- Ensure FontAwesome is available for the chart icon -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Optional: Add a hover effect to the analytics button */
+        .addlink:hover {
+            background-color: #0b5ed7 !important;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+    </style>
+{% endblock %}

@@ -1,0 +1,302 @@
+{% extends 'booking/base.html' %}
+{% load static %}
+
+{% block title %}Live Radar - SkyWings{% endblock %}
+
+{% block content %}
+<!-- Leaflet.js Radar Dependencies -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<style>
+    /* Premium SkyWings Visual Identity */
+    .animated-bg {
+        position: fixed;
+        top: 0; left: 0;
+        width: 100%; height: 100%;
+        background: linear-gradient(rgba(10, 14, 39, 0.9), rgba(102, 126, 234, 0.8)), 
+                    url('https://images.unsplash.com/photo-1464037866556-6812c9d1c72e?w=1920&h=1080&fit=crop&q=80');
+        background-size: cover; background-position: center; background-attachment: fixed;
+        z-index: -1; animation: backgroundZoom 20s ease-in-out infinite alternate;
+    }
+    @keyframes backgroundZoom { 0% { transform: scale(1); } 100% { transform: scale(1.1); } }
+
+    .glass-card {
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(15px); border-radius: 25px;
+        border: 2px solid rgba(255,255,255,0.3);
+        box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+    }
+
+    .summary-bar {
+        background: rgba(10, 14, 39, 0.7);
+        backdrop-filter: blur(10px); border-radius: 20px;
+        border: 1px solid rgba(255,255,255,0.1); color: white;
+    }
+
+    .btn-skywings {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white; border: none; border-radius: 50px; font-weight: 600;
+        transition: 0.3s; box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
+        text-transform: uppercase; letter-spacing: 1px;
+    }
+    .btn-skywings:hover {
+        transform: scale(1.05); color: white; box-shadow: 0 12px 25px rgba(102, 126, 234, 0.6);
+    }
+
+    /* Radar Specific UI */
+    .telemetry-label { font-size: 0.65rem; font-weight: 800; color: #adb5bd; text-transform: uppercase; letter-spacing: 1.2px; }
+    .telemetry-value { font-size: 1.2rem; font-weight: 700; color: #333; }
+    
+    .live-dot {
+        width: 10px; height: 10px;
+        background-color: #2ecc71;
+        border-radius: 50%;
+        display: inline-block;
+        box-shadow: 0 0 10px #2ecc71;
+        animation: blink 1.5s infinite;
+    }
+    @keyframes blink { 0% { opacity: 1; } 50% { opacity: 0.3; } 100% { opacity: 1; } }
+
+    #flight-map { 
+        height: 550px; 
+        width: 100%; 
+        border-radius: 0 0 25px 25px;
+        background: #111;
+    }
+
+    .radar-plane-wrapper i {
+        animation: radar-pulse 2s infinite ease-in-out;
+    }
+    @keyframes radar-pulse {
+        0% { transform: rotate(45deg) scale(1); filter: drop-shadow(0 0 5px #0dcaf0); }
+        50% { transform: rotate(45deg) scale(1.2); filter: drop-shadow(0 0 15px #0dcaf0); }
+        100% { transform: rotate(45deg) scale(1); filter: drop-shadow(0 0 5px #0dcaf0); }
+    }
+
+    .form-control-sky {
+        background: #f8f9ff; border: 2px solid #eee; border-radius: 15px; padding: 12px 20px; transition: 0.3s;
+    }
+    .form-control-sky:focus { border-color: #667eea; outline: none; background: white; }
+
+    .x-small { font-size: 0.75rem; }
+    .letter-spacing { letter-spacing: 1px; }
+</style>
+
+<div class="animated-bg"></div>
+
+{% if flight_data %}
+<div id="flight-config" 
+     style="display: none;"
+     data-dep-coords="{{ flight_data.flightPoints.0.coords|safe }}" 
+     data-arr-coords="{{ flight_data.flightPoints.1.coords|safe }}"
+     data-live-coords="{% if flight_data.live_coords %}{{ flight_data.live_coords|safe }}{% else %}null{% endif %}"
+     data-progress="{{ flight_data.progress }}"
+     data-is-real-time="{% if flight_data.is_real_time %}true{% else %}false{% endif %}"
+     data-flight-no="{{ flight_data.flightDesignator.carrierCode }}{{ flight_data.flightDesignator.flightNumber }}"
+     data-dep-iata="{{ flight_data.flightPoints.0.iataCode }}"
+     data-arr-iata="{{ flight_data.flightPoints.1.iataCode }}"
+     data-dep-city="{{ flight_data.flightPoints.0.city }}"
+     data-arr-city="{{ flight_data.flightPoints.1.city }}">
+</div>
+{% endif %}
+
+<div class="container py-4">
+    <!-- Header Summary Bar -->
+    <div class="summary-bar p-4 mb-4 shadow">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <span class="badge bg-info text-dark rounded-pill mb-2 px-3 fw-bold x-small letter-spacing">GLOBAL FLIGHT RADAR</span>
+                <h2 class="fw-bold mb-1"><i class="fas fa-satellite-dish me-3 opacity-50"></i>Real-Time Tracking</h2>
+                <p class="mb-0 opacity-75 small">Enter flight details below to visualize active routes and telemetry data.</p>
+            </div>
+            <div class="col-md-4 text-md-end mt-3 mt-md-0">
+                <div class="live-dot me-2"></div>
+                <span class="fw-bold small letter-spacing">SYSTEMS ONLINE</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Search Interface -->
+    <div class="glass-card p-4 mb-4">
+        <form method="POST" class="row g-3 align-items-end">
+            {% csrf_token %}
+            <div class="col-md-4">
+                <label class="form-label telemetry-label">Carrier Code</label>
+                <input type="text" name="carrier_code" class="form-control-sky w-100" placeholder="e.g. AI, 6E" required>
+            </div>
+            <div class="col-md-5">
+                <label class="form-label telemetry-label">Flight Number</label>
+                <input type="text" name="flight_number" class="form-control-sky w-100" placeholder="e.g. 101, 502" required>
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-skywings w-100 py-3">
+                    <i class="fas fa-crosshairs me-2"></i>Initialize Track
+                </button>
+            </div>
+        </form>
+    </div>
+
+    {% if flight_data %}
+    <div class="row g-4">
+        <!-- Telemetry Card -->
+        <div class="col-lg-4">
+            <div class="glass-card h-100 overflow-hidden">
+                <div class="p-4 border-bottom bg-light bg-opacity-50">
+                    <span class="telemetry-label d-block mb-1">Active Signal</span>
+                    <h4 class="fw-bold mb-0 text-primary">{{ flight_data.flightDesignator.carrierCode }}{{ flight_data.flightDesignator.flightNumber }}</h4>
+                </div>
+                
+                <div class="p-4">
+                    <!-- Route -->
+                    <div class="d-flex justify-content-between align-items-center mb-5">
+                        <div class="text-center">
+                            <h3 class="fw-bold mb-0">{{ flight_data.flightPoints.0.iataCode }}</h3>
+                            <p class="x-small text-muted fw-bold mb-0">{{ flight_data.flightPoints.0.city }}</p>
+                        </div>
+                        <div class="flex-grow-1 px-3 text-center opacity-25">
+                            <i class="fas fa-plane"></i>
+                            <hr class="my-1">
+                        </div>
+                        <div class="text-center">
+                            <h3 class="fw-bold mb-0">{{ flight_data.flightPoints.1.iataCode }}</h3>
+                            <p class="x-small text-muted fw-bold mb-0">{{ flight_data.flightPoints.1.city }}</p>
+                        </div>
+                    </div>
+
+                    <!-- Telemetry Grid -->
+                    <div class="row g-3 mb-4 text-center">
+                        <div class="col-6">
+                            <div class="p-3 bg-light rounded-4 border">
+                                <p class="telemetry-label mb-1">Altitude</p>
+                                <p class="telemetry-value mb-0">{{ flight_data.altitude|floatformat:0 }} <small class="text-muted">ft</small></p>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="p-3 bg-light rounded-4 border">
+                                <p class="telemetry-label mb-1">Airspeed</p>
+                                <p class="telemetry-value mb-0">{{ flight_data.speed|floatformat:0 }} <small class="text-muted">km/h</small></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Progress -->
+                    <div class="mb-4">
+                        <div class="d-flex justify-content-between mb-2">
+                            <span class="telemetry-label">Journey Progress</span>
+                            <span class="fw-bold text-primary small">{{ flight_data.progress }}%</span>
+                        </div>
+                      <div class="progress" style="height: 8px; border-radius: 10px; background: #eee;">
+                            <div class="progress-bar bg-primary" role="progressbar" data-progress="{{ flight_data.progress }}" aria-valuenow="{{ flight_data.progress }}" aria-valuemin="0" aria-valuemax="100">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="alert bg-primary bg-opacity-10 text-primary border-0 rounded-4 x-small mt-5">
+                        <i class="fas fa-info-circle me-2"></i> Status: <strong>{{ flight_data.status }}</strong>
+                        <br>
+                        <i class="fas fa-clock me-2"></i> Source: {% if flight_data.is_real_time %}Live ADS-B Radar{% else %}Scheduled Projection{% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Radar Map -->
+        <div class="col-lg-8">
+            <div class="glass-card h-100 overflow-hidden">
+                <div class="p-3 bg-dark text-white d-flex justify-content-between align-items-center">
+                    <span class="x-small fw-bold letter-spacing-1"><i class="fas fa-map-marker-alt me-2 text-info"></i>LIVE POSITION OVERLAY</span>
+                    <span class="badge bg-info text-dark rounded-pill px-3 py-1 fw-bold x-small">MAP ACTIVE</span>
+                </div>
+                <div id="flight-map"></div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const configEl = document.getElementById('flight-config');
+        if (!configEl) return;
+
+        const config = configEl.dataset;
+        
+        /**
+         * Safely parse JSON that might contain single quotes from Python's string representation
+         */
+        const safeParse = (str) => {
+            if (!str || str === 'null' || str === 'None') return null;
+            try {
+                // Replace single quotes with double quotes for valid JSON
+                return JSON.parse(str.replace(/'/g, '"'));
+            } catch (e) {
+                console.warn("Parsing attempt 1 failed, trying raw parse:", str);
+                try {
+                    return JSON.parse(str);
+                } catch (e2) {
+                    console.error("JSON Parse Error for string:", str, e2);
+                    return null;
+                }
+            }
+        };
+        
+        try {
+            const depCoords = safeParse(config.depCoords);
+            const arrCoords = safeParse(config.arrCoords);
+            const liveCoords = safeParse(config.liveCoords);
+            const isRealTime = config.isRealTime === 'true';
+            const progress = parseFloat(config.progress) || 0;
+            
+            if (!depCoords || !arrCoords) {
+                console.error("Coordinates missing or malformed");
+                return;
+            }
+
+            // Initialize Map
+            const map = L.map('flight-map').setView([
+                (depCoords[0] + arrCoords[0]) / 2,
+                (depCoords[1] + arrCoords[1]) / 2
+            ], 5);
+
+            // High-Tech Dark Theme
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; CartoDB'
+            }).addTo(map);
+
+            // Plane Icon
+            const planeIcon = L.divIcon({
+                className: 'radar-plane-wrapper',
+                html: '<i class="fas fa-plane text-info fa-2x" style="transform: rotate(45deg); filter: drop-shadow(0 0 8px #0dcaf0);"></i>',
+                iconSize: [40, 40],
+                iconAnchor: [20, 20]
+            });
+
+            // Markers
+            L.circleMarker(depCoords, { color: '#667eea', radius: 6, fillOpacity: 1 }).addTo(map).bindPopup(`<b>Origin:</b> ${config.depCity}`);
+            L.circleMarker(arrCoords, { color: '#ffffff', radius: 6, fillOpacity: 1 }).addTo(map).bindPopup(`<b>Destination:</b> ${config.arrCity}`);
+            
+            const path = L.polyline([depCoords, arrCoords], {
+                color: '#667eea',
+                weight: 1,
+                opacity: 0.3,
+                dashArray: '5, 10'
+            }).addTo(map);
+
+            // Aircraft Position
+            let finalPos = isRealTime && liveCoords ? liveCoords : [
+                depCoords[0] + (arrCoords[0] - depCoords[0]) * (progress / 100),
+                depCoords[1] + (arrCoords[1] - depCoords[1]) * (progress / 100)
+            ];
+
+            L.marker(finalPos, { icon: planeIcon }).addTo(map)
+                .bindPopup(`<b>${config.flightNo}</b><br>Tracked Position`);
+            
+            map.fitBounds(path.getBounds(), { padding: [100, 100] });
+
+        } catch (err) {
+            console.error("Radar System Error:", err);
+        }
+    });
+</script>
+{% endblock %}

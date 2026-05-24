@@ -1,0 +1,190 @@
+{% extends 'booking/base.html' %}
+{% load static %}
+
+{% block title %}Secure Payment - SkyWings{% endblock %}
+
+{% block content %}
+<style>
+    /* SkyWings Visual Identity */
+    .animated-bg {
+        position: fixed;
+        top: 0; left: 0;
+        width: 100%; height: 100%;
+        background: linear-gradient(rgba(10, 14, 39, 0.9), rgba(102, 126, 234, 0.8)), 
+                    url('https://images.unsplash.com/photo-1464037866556-6812c9d1c72e?w=1920&h=1080&fit=crop&q=80');
+        background-size: cover; background-position: center; background-attachment: fixed;
+        z-index: -1; animation: backgroundZoom 20s ease-in-out infinite alternate;
+    }
+    @keyframes backgroundZoom { 0% { transform: scale(1); } 100% { transform: scale(1.1); } }
+
+    .glass-card {
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(15px); border-radius: 30px;
+        border: 2px solid rgba(255,255,255,0.3);
+        box-shadow: 0 25px 50px rgba(0,0,0,0.3);
+    }
+
+    .summary-bar {
+        background: rgba(10, 14, 39, 0.7);
+        backdrop-filter: blur(10px); border-radius: 20px;
+        border: 1px solid rgba(255,255,255,0.1); color: white;
+    }
+
+    .btn-skywings {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white; border: none; border-radius: 50px; font-weight: 700;
+        transition: 0.3s; box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
+        text-transform: uppercase; letter-spacing: 1px;
+    }
+    .btn-skywings:hover { transform: scale(1.02); color: white; box-shadow: 0 12px 25px rgba(102, 126, 234, 0.6); }
+
+    .form-label { font-weight: 700; font-size: 0.75rem; color: #764ba2; text-transform: uppercase; letter-spacing: 1px; }
+    .form-control-lg { border-radius: 15px; border: 2px solid #eee; padding: 15px; font-size: 1.1rem; }
+    .form-control-lg:focus { border-color: #667eea; box-shadow: 0 0 0 0.25rem rgba(102, 126, 234, 0.1); }
+
+    .payment-icon-strip { opacity: 0.6; filter: grayscale(1); transition: 0.3s; }
+    .payment-icon-strip:hover { opacity: 1; filter: grayscale(0); }
+
+    .x-small { font-size: 0.7rem; }
+    .letter-spacing { letter-spacing: 1px; }
+</style>
+
+<div class="animated-bg"></div>
+
+<div class="container py-4">
+    <!-- Header Summary Bar -->
+    <div class="summary-bar p-4 mb-4 shadow">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <span class="badge bg-success text-white rounded-pill mb-2 px-3 fw-bold x-small letter-spacing">FINAL STEP</span>
+                <h2 class="fw-bold mb-1">Secure Checkout</h2>
+                <p class="mb-0 opacity-75 small"><i class="fas fa-shield-alt me-2"></i>Bank-level 256-bit SSL Encryption</p>
+            </div>
+            <div class="col-md-4 text-md-end mt-3 mt-md-0">
+                <p class="mb-0 fw-bold">Step 3 of 3</p>
+                <div class="progress mt-2" style="height: 6px; background: rgba(255,255,255,0.2);">
+                    <div class="progress-bar bg-success" style="width: 100%;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-lg-5 col-md-8">
+            <div class="glass-card overflow-hidden">
+                <!-- Visual Card Preview Decor -->
+                <div class="p-4 text-white" style="background: linear-gradient(135deg, #1a1a1a 0%, #333 100%);">
+                    <div class="d-flex justify-content-between mb-4">
+                        <i class="fas fa-microchip fa-2x opacity-50"></i>
+                        <i class="fab fa-visa fa-2x"></i>
+                    </div>
+                    <p class="text-uppercase small opacity-50 mb-1">Amount to Pay</p>
+                    <h2 class="fw-bold mb-0">₹{{ booking.total_cost }}</h2>
+                </div>
+
+                <div class="p-4 p-md-5">
+                    <form method="POST" id="payment-form">
+                        {% csrf_token %}
+                        
+                        <div class="mb-4">
+                            <label class="form-label">Cardholder Name</label>
+                            <input type="text" id="cardholder-name" class="form-control form-control-lg" placeholder="As printed on card" required>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label">Card Number</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-white border-end-0 rounded-start-4"><i class="far fa-credit-card text-muted"></i></span>
+                                <input type="text" id="card-number" class="form-control form-control-lg border-start-0" placeholder="0000 0000 0000" required>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-7">
+                                <div class="mb-4">
+                                    <label class="form-label">Expiry Date</label>
+                                    <input type="text" id="expiry-date" class="form-control form-control-lg" placeholder="MM / YY" required>
+                                </div>
+                            </div>
+                            <div class="col-5">
+                                <div class="mb-4">
+                                    <label class="form-label">CVV</label>
+                                    <input type="password" class="form-control form-control-lg" placeholder="***" maxlength="3" required>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button type="submit" id="pay-btn" class="btn btn-skywings w-100 py-3 mb-3">
+                            CONFIRM PAYMENT <i class="fas fa-lock ms-2"></i>
+                        </button>
+                    </form>
+
+                    <!-- Loading Animation -->
+                    <div id="loader" class="text-center d-none py-4">
+                        <div class="spinner-grow text-primary" role="status" style="width: 3rem; height: 3rem;"></div>
+                        <h5 class="fw-bold mt-3">Authorizing...</h5>
+                        <p class="text-muted small">Please do not refresh or go back.</p>
+                    </div>
+
+                    <div class="payment-icon-strip d-flex justify-content-center gap-3 mt-2">
+                        <i class="fab fa-cc-visa fa-2x"></i>
+                        <i class="fab fa-cc-mastercard fa-2x"></i>
+                        <i class="fab fa-cc-amex fa-2x"></i>
+                        <i class="fab fa-cc-diners-club fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+            
+            <p class="text-center mt-4 text-white-50 x-small">
+                PNR Reference: <strong>{{ booking.pnr_number }}</strong> | Transaction ID: Pending Approval
+            </p>
+        </div>
+    </div>
+</div>
+
+<script>
+    const form = document.getElementById('payment-form');
+    const loader = document.getElementById('loader');
+    const btn = document.getElementById('pay-btn');
+    const cardholderInput = document.getElementById('cardholder-name');
+    const cardInput = document.getElementById('card-number');
+    const expiryInput = document.getElementById('expiry-date');
+
+    // 1. Name Validation
+    cardholderInput.addEventListener('input', function (e) {
+        e.target.value = e.target.value.replace(/[^a-zA-Z\s]/g, '');
+    });
+
+    // 2. Card Formatting (12 digits)
+    cardInput.addEventListener('input', function (e) {
+        let value = e.target.value.replace(/\D/g, '');
+        if (value.length > 12) value = value.slice(0, 12);
+        let formatted = value.match(/.{1,4}/g)?.join(' ') || value;
+        e.target.value = formatted;
+    });
+
+    // 3. Expiry Formatting
+    expiryInput.addEventListener('input', function (e) {
+        let value = e.target.value.replace(/\D/g, '');
+        if (value.length > 4) value = value.slice(0, 4);
+        if (value.length >= 2) {
+            e.target.value = value.slice(0, 2) + ' / ' + value.slice(2);
+        } else {
+            e.target.value = value;
+        }
+    });
+
+    form.addEventListener('submit', function(e) {
+        const cleanCard = cardInput.value.replace(/\s/g, '');
+        if (cleanCard.length < 12) {
+            e.preventDefault();
+            alert("Please enter a valid 12-digit card number.");
+            return;
+        }
+
+        form.classList.add('d-none');
+        loader.classList.remove('d-none');
+        btn.disabled = true;
+    });
+</script>
+{% endblock %}

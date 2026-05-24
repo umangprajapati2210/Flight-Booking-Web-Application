@@ -1,0 +1,181 @@
+{% extends 'booking/base.html' %}
+{% load static %}
+
+{% block title %}Admin Management - SkyWings{% endblock %}
+
+{% block content %}
+<style>
+    /* SkyWings Visual Identity */
+    .animated-bg {
+        position: fixed;
+        top: 0; left: 0;
+        width: 100%; height: 100%;
+        background: linear-gradient(rgba(10, 14, 39, 0.9), rgba(102, 126, 234, 0.8)), 
+                    url('https://images.unsplash.com/photo-1464037866556-6812c9d1c72e?w=1920&h=1080&fit=crop&q=80');
+        background-size: cover; background-position: center; background-attachment: fixed;
+        z-index: -1; animation: backgroundZoom 20s ease-in-out infinite alternate;
+    }
+    @keyframes backgroundZoom { 0% { transform: scale(1); } 100% { transform: scale(1.1); } }
+
+    .glass-card {
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(15px); border-radius: 25px;
+        border: 2px solid rgba(255,255,255,0.3);
+        box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+    }
+
+    .summary-bar {
+        background: rgba(10, 14, 39, 0.7);
+        backdrop-filter: blur(10px); border-radius: 20px;
+        border: 1px solid rgba(255,255,255,0.1); color: white;
+    }
+
+    .admin-table thead th {
+        background: #f8f9ff; color: #764ba2; font-weight: 700;
+        text-transform: uppercase; font-size: 0.75rem; letter-spacing: 1px;
+        border: none; padding: 15px;
+    }
+    .admin-table tbody td { padding: 15px; vertical-align: middle; border-bottom: 1px solid #eee; }
+
+    .btn-action {
+        border-radius: 50px; font-weight: 700; font-size: 0.7rem;
+        padding: 6px 15px; text-transform: uppercase; letter-spacing: 0.5px;
+    }
+
+    .section-title { color: #667eea; font-weight: 800; border-left: 4px solid #667eea; padding-left: 15px; }
+    
+    .status-badge { font-size: 0.65rem; font-weight: 800; border-radius: 50px; padding: 4px 12px; }
+</style>
+
+<div class="animated-bg"></div>
+
+<div class="container py-4">
+    <!-- Header Summary Bar -->
+    <div class="summary-bar p-4 mb-5 shadow">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <span class="badge bg-danger text-white rounded-pill mb-2 px-3 fw-bold x-small">STAFF CONTROL PANEL</span>
+                <h2 class="fw-bold mb-1"><i class="fas fa-user-shield me-3 opacity-50"></i>Request Management</h2>
+                <p class="mb-0 opacity-75 small">Approve payments, process refunds, and manage flight schedules.</p>
+            </div>
+            <div class="col-md-4 text-md-end mt-3 mt-md-0">
+                <div class="d-inline-block text-start me-4">
+                    <span class="text-white-50 x-small d-block">Pending Approvals</span>
+                    <span class="fw-bold fs-4">{{ approvals|length }}</span>
+                </div>
+                <div class="d-inline-block text-start">
+                    <span class="text-white-50 x-small d-block">Refund Requests</span>
+                    <span class="fw-bold fs-4">{{ refunds|length }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 1. APPROVAL QUEUE -->
+    <div class="glass-card p-4 mb-5">
+        <h4 class="section-title mb-4">Pending Approvals <small class="text-muted fw-normal ms-2">(Verify Payment & Issue Ticket)</small></h4>
+        <div class="table-responsive">
+            <table class="table admin-table mb-0">
+                <thead>
+                    <tr>
+                        <th>PNR</th>
+                        <th>User</th>
+                        <th>Amount</th>
+                        <th>Route</th>
+                        <th>Date</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for b in approvals %}
+                    <tr>
+                        <td class="fw-bold text-primary">{{ b.pnr_number }}</td>
+                        <td>{{ b.user.username }}<br><small class="text-muted">{{ b.contact_phone }}</small></td>
+                        <td class="fw-bold text-success">₹{{ b.total_cost }}</td>
+                        <td>{{ b.flight_details.outbound.departure_airport }} <i class="fas fa-arrow-right mx-1 x-small opacity-50"></i> {{ b.flight_details.outbound.arrival_airport }}</td>
+                        <td>{{ b.booking_date|date:"d M, H:i" }}</td>
+                        <td class="text-end">
+                            <a href="{% url 'admin_approve_booking' b.id %}" class="btn btn-success btn-action me-2">Approve</a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="text-center py-5 text-muted">No pending approvals at this time.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 2. REFUND QUEUE -->
+    <div class="glass-card p-4 mb-5">
+        <h4 class="section-title mb-4" style="color: #e74c3c; border-color: #e74c3c;">Refund Requests <small class="text-muted fw-normal ms-2">(Process Cancellations)</small></h4>
+        <div class="table-responsive">
+            <table class="table admin-table mb-0">
+                <thead>
+                    <tr>
+                        <th>PNR</th>
+                        <th>Customer</th>
+                        <th>Paid</th>
+                        <th>Route</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for b in refunds %}
+                    <tr>
+                        <td class="fw-bold text-dark">{{ b.pnr_number }}</td>
+                        <td>{{ b.user.username }}</td>
+                        <td class="fw-bold">₹{{ b.total_cost }}</td>
+                        <td>{{ b.flight_details.outbound.departure_airport }} <i class="fas fa-arrow-right mx-1 x-small"></i> {{ b.flight_details.outbound.arrival_airport }}</td>
+                        <td class="text-end">
+                            <a href="{% url 'admin_confirm_refund' b.id %}" class="btn btn-danger btn-action" onclick="return confirm('Confirm refund and cancel booking?')">Process Refund</a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="5" class="text-center py-5 text-muted">No active refund requests.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 3. RECENT ACTIVE BOOKINGS (Delay Management) -->
+    <div class="glass-card p-4">
+        <h4 class="section-title mb-4" style="color: #764ba2; border-color: #764ba2;">Active Flight Operations <small class="text-muted fw-normal ms-2">(Manage Delays)</small></h4>
+        <div class="table-responsive">
+            <table class="table admin-table mb-0">
+                <thead>
+                    <tr>
+                        <th>PNR</th>
+                        <th>Airline</th>
+                        <th>Status</th>
+                        <th class="text-end">Schedule Update</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for b in active_bookings %}
+                    <tr>
+                        <td class="fw-bold">{{ b.pnr_number }}</td>
+                        <td>{{ b.flight_details.outbound.airline_name }}</td>
+                        <td>
+                            {% if b.status == 'DELAYED' %}
+                                <span class="badge bg-warning text-dark status-badge">DELAYED: {{ b.delay_info }}</span>
+                            {% else %}
+                                <span class="badge bg-success status-badge">ON-TIME</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            <form action="{% url 'admin_mark_delayed' b.id %}" method="POST" class="d-flex justify-content-end gap-2">
+                                {% csrf_token %}
+                                <input type="text" name="delay_info" class="form-control form-control-sm rounded-pill" placeholder="e.g. 2h Delay" style="width: 120px;" required>
+                                <button type="submit" class="btn btn-outline-warning btn-action">Update</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

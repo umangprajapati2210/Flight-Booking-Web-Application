@@ -1,0 +1,224 @@
+{% extends 'booking/base.html' %}
+{% load static %}
+
+{% block title %}SkyWing Air Connect - Your Gateway to the Skies{% endblock %}
+
+{% block content %}
+<style>
+    /* SkyWings Visual Identity */
+    .animated-bg {
+        position: fixed;
+        top: 0; left: 0;
+        width: 100%; height: 100%;
+        background: linear-gradient(rgba(10, 14, 39, 0.85), rgba(102, 126, 234, 0.75)), 
+                    url('https://images.unsplash.com/photo-1464037866556-6812c9d1c72e?w=1920&h=1080&fit=crop&q=80');
+        background-size: cover; background-position: center; background-attachment: fixed;
+        z-index: -1; animation: backgroundZoom 20s ease-in-out infinite alternate;
+    }
+    @keyframes backgroundZoom { 0% { transform: scale(1); } 100% { transform: scale(1.1); } }
+
+    .booking-card {
+        background: rgba(255, 255, 255, 0.98);
+        backdrop-filter: blur(15px); border-radius: 30px; padding: 40px;
+        box-shadow: 0 30px 80px rgba(0,0,0,0.5); animation: slideUp 0.8s ease-out;
+        border: 2px solid rgba(255,255,255,1); margin-top: -40px;
+    }
+
+    /* Cabin Selection Cards */
+    .class-option {
+        padding: 25px 20px; border: 2px solid #edf2f7; border-radius: 20px; text-align: center;
+        cursor: pointer; transition: 0.3s; background: white; position: relative;
+    }
+    .class-option:hover { transform: translateY(-5px); border-color: #667eea; }
+    .class-option.selected { 
+        border: 3px solid #667eea !important; 
+        background: #f0f7ff !important; 
+        box-shadow: 0 10px 30px rgba(102, 126, 234, 0.3); 
+        transform: scale(1.03);
+    }
+    .class-option.selected h5 { color: #667eea; font-weight: 800; }
+
+    /* Airport Dropdown Styling */
+    .airport-dropdown {
+        width: 100%; border-radius: 12px; border: 2px solid #eee; padding: 12px 15px;
+        font-size: 0.95rem; background-color: #fff; display: block !important;
+        cursor: pointer;
+    }
+
+    .btn-skywings {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border: none; color: white; border-radius: 50px; padding: 18px; font-weight: 700;
+        letter-spacing: 1px; transition: 0.3s; text-transform: uppercase;
+    }
+    .btn-skywings:hover { transform: translateY(-3px); box-shadow: 0 15px 35px rgba(102, 126, 234, 0.5); }
+
+    .trip-type label {
+        cursor: pointer; padding: 12px 30px; border-radius: 50px;
+        background: white; border: 1px solid #ddd; transition: 0.3s; font-weight: 700;
+    }
+    .trip-type label:has(input:checked) {
+        background: linear-gradient(135deg, #667eea, #764ba2); color: white; border-color: transparent;
+    }
+
+    .form-group label { font-weight: 800; color: #4a5568; font-size: 0.75rem; text-transform: uppercase; margin-bottom: 8px; display: block; }
+
+    @keyframes slideUp { from { opacity: 0; transform: translateY(50px); } to { opacity: 1; transform: translateY(0); } }
+</style>
+
+<div class="animated-bg"></div>
+
+<div class="container py-5">
+    <header class="text-center text-white mb-5">
+        <h1 class="display-3 fw-bold mb-2">✈️ SkyWing Air Connect</h1>
+        <p class="lead fw-bold" style="text-shadow: 0 2px 10px rgba(0,0,0,0.3);">Your Gateway to the Skies</p>
+    </header>
+
+    <div class="row justify-content-center">
+        <div class="col-lg-11">
+            <div class="booking-card">
+                <form method="POST" action="{% url 'home' %}" id="searchForm">
+                    {% csrf_token %}
+                    
+                    <!-- Trip Type Toggle -->
+                    <div class="trip-type d-flex justify-content-center gap-3 mb-5">
+                        <label><input type="radio" name="trip_type" value="one_way" checked class="d-none"> <span>🎯 ONE WAY</span></label>
+                        <label><input type="radio" name="trip_type" value="round_trip" class="d-none"> <span>🔄 ROUND TRIP</span></label>
+                    </div>
+
+                    <div class="row g-4 mb-5">
+                        <!-- Origin Selection -->
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label>Flying From</label>
+                                <select name="departure_airport" class="airport-dropdown" required>
+                                    <option value="">Choose Origin...</option>
+                                    <optgroup label="Popular Indian Hubs">
+                                        <option value="DEL">New Delhi (DEL)</option>
+                                        <option value="BOM">Mumbai (BOM)</option>
+                                        <option value="AMD">Ahmedabad (AMD)</option>
+                                        <option value="BLR">Bengaluru (BLR)</option>
+                                    </optgroup>
+                                    {% if airports %}
+                                    <optgroup label="Global Network">
+                                        {% for airport in airports %}
+                                        <option value="{{ airport.code }}">{{ airport.city }} ({{ airport.code }})</option>
+                                        {% endfor %}
+                                    </optgroup>
+                                    {% endif %}
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Destination Selection -->
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label>Flying To</label>
+                                <select name="arrival_airport" class="airport-dropdown" required>
+                                    <option value="">Choose Destination...</option>
+                                    <optgroup label="Popular Indian Hubs">
+                                        <option value="BOM">Mumbai (BOM)</option>
+                                        <option value="DEL">New Delhi (DEL)</option>
+                                        <option value="AMD">Ahmedabad (AMD)</option>
+                                        <option value="BLR">Bengaluru (BLR)</option>
+                                    </optgroup>
+                                    {% if airports %}
+                                    <optgroup label="Global Network">
+                                        {% for airport in airports %}
+                                        <option value="{{ airport.code }}">{{ airport.city }} ({{ airport.code }})</option>
+                                        {% endfor %}
+                                    </optgroup>
+                                    {% endif %}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-md-2">
+                            <div class="form-group">
+                                <label>Departure</label>
+                                <input type="date" name="flight_date" class="form-control" style="padding: 12px; border: 2px solid #eee; border-radius: 12px;" value="{{ today|date:'Y-m-d' }}" required>
+                            </div>
+                        </div>
+
+                        <div class="col-md-2" id="returnBox" style="display: none;">
+                            <div class="form-group">
+                                <label>Return</label>
+                                <input type="date" name="return_date" id="returnDateInput" class="form-control" style="padding: 12px; border: 2px solid #eee; border-radius: 12px;">
+                            </div>
+                        </div>
+
+                        <div class="col-md-2">
+                            <div class="form-group">
+                                <label>Travelers</label>
+                                <select name="adults" class="form-select" style="padding: 12px; border: 2px solid #eee; border-radius: 12px;">
+                                    <option value="1">1 Traveler</option>
+                                    <option value="2">2 Travelers</option>
+                                    <option value="3">3 Travelers</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Cabin Class Selection -->
+                    <input type="hidden" name="cabin_class" id="cabinClassInput" value="ECONOMY">
+                    <div class="row g-3 mb-5">
+                        <div class="col-md-4">
+                            <div class="class-option selected" id="opt-ECONOMY" onclick="selectCabin('ECONOMY')">
+                                <div class="fs-1 mb-2">💺</div>
+                                <h5 class="fw-bold mb-1">Economy</h5>
+                                <p class="small text-muted mb-0">Value and essential comfort</p>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="class-option" id="opt-PREMIUM_ECONOMY" onclick="selectCabin('PREMIUM_ECONOMY')">
+                                <div class="fs-1 mb-2">✨</div>
+                                <h5 class="fw-bold mb-1">Premium Economy</h5>
+                                <p class="small text-muted mb-0">Extra legroom and priority boarding</p>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="class-option" id="opt-BUSINESS" onclick="selectCabin('BUSINESS')">
+                                <div class="fs-1 mb-2">💼</div>
+                                <h5 class="fw-bold mb-1">Business Class</h5>
+                                <p class="small text-muted mb-0">The ultimate professional journey</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-skywings w-100 shadow">
+                        <i class="fas fa-search me-2"></i>FIND BEST FLIGHTS
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    window.onload = function() {
+        selectCabin('ECONOMY');
+    };
+
+    document.querySelectorAll('input[name="trip_type"]').forEach(radio => {
+        radio.addEventListener('change', function() {
+            const returnBox = document.getElementById('returnBox');
+            const returnInput = document.getElementById('returnDateInput');
+            if (this.value === 'round_trip') {
+                returnBox.style.display = 'block';
+                returnInput.required = true;
+            } else {
+                returnBox.style.display = 'none';
+                returnInput.required = false;
+            }
+        });
+    });
+
+    function selectCabin(cabin) {
+        const hiddenInput = document.getElementById('cabinClassInput');
+        if (hiddenInput) hiddenInput.value = cabin;
+        
+        document.querySelectorAll('.class-option').forEach(opt => opt.classList.remove('selected'));
+        const target = document.getElementById('opt-' + cabin);
+        if (target) target.classList.add('selected');
+    }
+</script>
+{% endblock %}
